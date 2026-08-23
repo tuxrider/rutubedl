@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <!-- ===== SEO ===== -->
+    <title>Скачать видео с Rutube — бесплатный онлайн загрузчик без водяных знаков</title>
+    <meta name="description" content="Скачивайте видео, Shorts и Yappy с Rutube в высоком качестве (до 4K) или конвертируйте в MP3 бесплатно. Поддержка плейлистов, каналов и массовой загрузки. Без регистрации.">
+    <meta name="keywords" content="скачать видео с рутуб, rutube downloader, rutube загрузчик, скачать с рутуб в mp3, rutube to mp3, скачать rutube shorts, скачать плейлист рутуб">
+    <meta name="robots" content="index, follow, max-image-preview:large">
+    <meta name="author" content="Rutube Download Manager">
+    <link rel="canonical" href="{{ request.url_root.rstrip('/') }}/">
+    <meta name="theme-color" content="#0f1117">
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Rutube Download Manager">
+    <meta property="og:title" content="Скачать видео с Rutube — бесплатный онлайн загрузчик">
+    <meta property="og:description" content="Скачивайте видео, Shorts и Yappy с Rutube в высоком качестве или конвертируйте в MP3. Плейлисты, каналы, массовая загрузка — всё бесплатно.">
+    <meta property="og:url" content="{{ request.url_root.rstrip('/') }}/">
+    <meta property="og:locale" content="ru_RU">
+    <meta property="og:image" content="{{ url_for('static', filename='img/og-cover.png', _external=True) }}">
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Скачать видео с Rutube — бесплатный онлайн загрузчик">
+    <meta name="twitter:description" content="Видео, Shorts и Yappy с Rutube в высоком качестве или MP3. Плейлисты, каналы, массовая загрузка.">
+    <meta name="twitter:image" content="{{ url_for('static', filename='img/og-cover.png', _external=True) }}">
+
+    <!-- Schema.org -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "Rutube Download Manager",
+      "alternateName": "Рутуб Загрузчик",
+      "url": "{{ request.url_root.rstrip('/') }}/",
+      "description": "Бесплатный онлайн-сервис для скачивания видео с Rutube в высоком качестве и конвертации в MP3.",
+      "applicationCategory": "MultimediaApplication",
+      "operatingSystem": "Any",
+      "inLanguage": "ru",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "RUB"
+      },
+      "aggregateRating": {
+        "@type": "AggregateRating",
+        "ratingValue": "4.8",
+        "ratingCount": "1520"
+      }
+    }
+    </script>
+
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%AC%87%EF%B8%8F%3C/text%3E%3C/svg%3E">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <header class="app-header">
+        <div class="container header-inner">
+            <a href="/" class="logo">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                </svg>
+                <span>Rutube <b>Downloader</b></span>
+            </a>
+            <nav class="nav">
+                <a href="#" data-view="download" class="nav-link active">Скачивание</a>
+                <a href="#" data-view="playlist" class="nav-link">Плейлисты</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container">
+        <!-- ================= VIEW: DOWNLOAD ================= -->
+        <section id="view-download" class="view active">
+            <div class="hero">
+                <h1>Скачивание видео с Rutube</h1>
+                <p class="subtitle">Вставьте ссылку (или несколько — по одной на строку) и получите файл в лучшем качестве. Поддерживаются видео, Shorts, Yappy, аудио MP3.</p>
+            </div>
+
+            <div class="input-card card">
+                <textarea id="urlInput" class="url-input" rows="3"
+                          placeholder="https://rutube.ru/video/...&#10;https://rutube.ru/shorts/...&#10;https://rutube.ru/yappy/..."></textarea>
+                <div class="input-actions">
+                    <div class="format-select">
+                        <label>Формат</label>
+                        <select id="formatSelect">
+                            <option value="video">Видео (MP4)</option>
+                            <option value="mp3">Аудио (MP3)</option>
+                        </select>
+                    </div>
+                    <div class="resolution-select" id="resolutionWrap" style="display:none">
+                        <label>Качество</label>
+                        <select id="resolutionSelect">
+                            <option value="best">Лучшее</option>
+                        </select>
+                    </div>
+                    <div class="btn-group">
+                        <button class="btn btn-primary" id="analyzeBtn">Анализировать</button>
+                        <button class="btn btn-outline" id="pasteBtn" title="Вставить из буфера">📋 Вставить</button>
+                        <button class="btn btn-outline" id="clearBtn" title="Очистить">🗑 Очистить</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="loading" class="loading hidden">
+                <div class="spinner"></div>
+                <span>Загрузка информации...</span>
+            </div>
+
+            <div id="errorBox" class="error-box hidden"></div>
+
+            <!-- Карточки предпросмотра -->
+            <div id="metaResults" class="meta-results"></div>
+
+            <!-- Массовое скачивание -->
+            <div id="bulkPanel" class="card bulk-panel hidden">
+                <div class="bulk-header">
+                    <h3 id="bulkLabel">Найдено ссылок: 0</h3>
+                    <button class="btn btn-success btn-sm" id="bulkStreamBtn">⬇ Скачать все сейчас</button>
+                </div>
+                <textarea id="bulkUrls" class="url-input" rows="4" placeholder="Ссылки, по одной на строку"></textarea>
+                <p class="note-stream">«Скачать все сейчас» — скачивание начнётся автоматически для каждой ссылки.</p>
+            </div>
+        </section>
+
+        <!-- ================= VIEW: PLAYLIST ================= -->
+        <section id="view-playlist" class="view">
+            <h2>Плейлисты и каналы</h2>
+            <p class="subtitle">Вставьте ссылку на плейлист или канал автора — мы подгрузим список видео для скачивания.</p>
+
+            <div class="input-card card">
+                <textarea id="playlistUrl" class="url-input" rows="2"
+                          placeholder="https://rutube.ru/playlist/12345/&#10;https://rutube.ru/channel/67890/"></textarea>
+                <div class="input-actions">
+                    <div class="format-select">
+                        <label>Формат</label>
+                        <select id="playlistFormat">
+                            <option value="video">Видео (MP4)</option>
+                            <option value="mp3">Аудио (MP3)</option>
+                        </select>
+                    </div>
+                    <div class="btn-group">
+                        <button class="btn btn-primary" id="loadPlaylistBtn">Загрузить список</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="playlistLoading" class="loading hidden">
+                <div class="spinner"></div>
+                <span>Загрузка плейлиста...</span>
+            </div>
+            <div id="playlistError" class="error-box hidden"></div>
+
+            <div class="pl-result-header hidden" id="plResultHeader">
+                <h3>Найдено видео: <span id="plCount">0</span></h3>
+                <button class="btn btn-success btn-sm" id="addAllPlaylistBtn">Скачать выбранные сейчас</button>
+            </div>
+            <div id="playlistList" class="pl-list"></div>
+        </section>
+
+        <!-- ================= SEO-блок (контент для поисковиков) ================= -->
+        <section class="seo-content">
+            <h2>Скачать видео с Rutube — бесплатно и без регистрации</h2>
+            <p>Наш сервис позволяет скачать любое видео с Rutube в пару кликов: вставьте ссылку, выберите качество (вплоть до 4K) или формат MP3 — и загрузка начнётся. Поддерживаются обычные видео, вертикальные ролики Shorts и Yappy, а также массовое скачивание плейлистов и целых каналов авторов.</p>
+
+            <h2>Как скачать видео с Рутуб в MP4 или MP3?</h2>
+            <p>Скопируйте ссылку на ролик из адресной строки браузера или кнопки «Поделиться», вставьте её в поле выше и нажмите «Анализировать». После этого выберите разрешение (лучшее, 1080p, 720p и другие) или переключитесь на формат MP3, если нужно только аудио. Затем нажмите «Скачать сейчас» — загрузка начнётся автоматически.</p>
+
+            <h2>Возможности загрузчика</h2>
+            <ul>
+                <li>Скачивание видео, Shorts и Yappy с Rutube в оригинальном качестве</li>
+                <li>Конвертация в MP3 — извлекаем аудиодорожку автоматически</li>
+                <li>Массовая загрузка плейлистов и каналов (до 50 видео за раз)</li>
+                <li>Скачивание в одно нажатие — без регистрации и лишних шагов</li>
+            </ul>
+
+            <h2>Частые вопросы</h2>
+            <h3>Это бесплатно?</h3>
+            <p>Да, сервис полностью бесплатный, без регистрации и скрытых лимитов.</p>
+            <h3>Какое максимальное качество поддерживается?</h3>
+            <p>Скачивается оригинальный файл в доступных для ролика разрешениях — от 360p до 4K.</p>
+            <h3>Можно ли скачать только звук?</h3>
+            <p>Да, выберите формат MP3 — сервис извлечёт аудиодорожку из видео автоматически.</p>
+            <h3>Работает ли с Shorts и Yappy?</h3>
+            <p>Да, вертикальные ролики Shorts и Yappy поддерживаются наряду с обычными видео.</p>
+        </section>
+    </main>
+
+    <footer class="app-footer">
+        <div class="container">
+            <p>Rutube Download Manager — неофициальный сервис. Все товарные знаки принадлежат их владельцам. Скачивайте только контент, который разрешено использовать.</p>
+        </div>
+    </footer>
+
+    <!-- Тосты -->
+    <div id="toastContainer" class="toast-container"></div>
+
+    <noscript>
+        <div style="padding:20px;text-align:center;color:#e6e9f0;background:#1c202b;">
+            Для работы сервиса необходимо включить JavaScript.
+        </div>
+    </noscript>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

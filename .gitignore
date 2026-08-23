@@ -1,0 +1,23 @@
+__pycache__/
+*.pyc
+*.pyo
+*.log
+
+# Данные приложения
+data.db
+downloads/
+data/
+
+# Окружение
+venv/
+.venv/
+.env
+
+# IDE / ОС
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Временные файлы
+_tmp*

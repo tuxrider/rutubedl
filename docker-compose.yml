@@ -1,0 +1,23 @@
+version: "3.8"
+
+services:
+  rutube-downloader:
+    build: .
+    container_name: rutube-downloader
+    restart: unless-stopped
+    ports:
+      - "${PORT:-5000}:5000"
+    environment:
+      - RUTUBE_WORKERS=${RUTUBE_WORKERS:-2}
+      - RUTUBE_DOWNLOAD_DIR=/app/downloads
+      - RUTUBE_DB_PATH=/app/data/data.db
+      - PORT=5000
+    volumes:
+      - ./downloads:/app/downloads
+      - ./data:/app/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/api/status', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
