@@ -106,6 +106,22 @@ def sitemap_xml():
 
 
 # --------------------------------------------------------------------------
+# Favicon: несколько роботов и браузеров по умолчанию запрашивают
+# /favicon.ico в корне сайта, поэтому отдаём его напрямую (200 OK).
+# --------------------------------------------------------------------------
+@app.route('/favicon.svg')
+def favicon_svg():
+    return app.send_static_file('img/favicon.svg')
+
+
+@app.route('/favicon.ico')
+def favicon_ico():
+    # Настоящий ICO-файл, доступный по прямой ссылке (200 OK).
+    ico_path = Path(app.static_folder) / 'img' / 'favicon.ico'
+    return Response(ico_path.read_bytes(), mimetype='image/x-icon')
+
+
+# --------------------------------------------------------------------------
 # API: метаданные
 # --------------------------------------------------------------------------
 @app.route('/api/fetch-meta', methods=['POST'])
