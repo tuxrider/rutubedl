@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Callable, List, Optional
 
 import rutube
+from stats import stats
 
 # --- Константы ---
 STATUS_QUEUED = 'queued'
@@ -364,6 +365,8 @@ class TaskManager:
                 file_size=size,
                 finished_at=_now_iso(),
             )
+            # Публичный счётчик: задача доведена до конца
+            stats.add_download('queue', size)
             self._notify({'type': 'task', 'task': self.store.get(task_id)})
 
         except Exception as e:

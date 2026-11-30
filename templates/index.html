@@ -6,11 +6,10 @@
 
     <!-- ===== SEO ===== -->
     <title>Скачать видео с Rutube — бесплатный онлайн загрузчик без водяных знаков</title>
-    <meta name="description" content="Скачивайте видео, Shorts и Yappy с Rutube в высоком качестве (до 4K) или конвертируйте в MP3 бесплатно. Поддержка плейлистов, каналов и массовой загрузки. Без регистрации.">
-    <meta name="keywords" content="скачать видео с рутуб, rutube downloader, rutube загрузчик, скачать с рутуб в mp3, rutube to mp3, скачать rutube shorts, скачать плейлист рутуб">
+    <meta name="description" content="Скачать видео с Rutube в MP4 до 4K или в MP3 — бесплатно, без регистрации. Shorts, Yappy, плейлисты и каналы, массовая загрузка.">
     <meta name="robots" content="index, follow, max-image-preview:large">
     <meta name="author" content="Rutube Download Manager">
-    <link rel="canonical" href="{{ request.url_root.rstrip('/') }}/">
+    <link rel="canonical" href="{{ site_url }}/">
     <meta name="theme-color" content="#0f1117">
 
     <!-- Open Graph -->
@@ -18,49 +17,87 @@
     <meta property="og:site_name" content="Rutube Download Manager">
     <meta property="og:title" content="Скачать видео с Rutube — бесплатный онлайн загрузчик">
     <meta property="og:description" content="Скачивайте видео, Shorts и Yappy с Rutube в высоком качестве или конвертируйте в MP3. Плейлисты, каналы, массовая загрузка — всё бесплатно.">
-    <meta property="og:url" content="{{ request.url_root.rstrip('/') }}/">
+    <meta property="og:url" content="{{ site_url }}/">
     <meta property="og:locale" content="ru_RU">
-    <meta property="og:image" content="{{ url_for('static', filename='img/og-cover.png', _external=True) }}">
+    <meta property="og:image" content="{{ site_url }}{{ url_for('static', filename='img/og-cover.png') }}">
 
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Скачать видео с Rutube — бесплатный онлайн загрузчик">
     <meta name="twitter:description" content="Видео, Shorts и Yappy с Rutube в высоком качестве или MP3. Плейлисты, каналы, массовая загрузка.">
-    <meta name="twitter:image" content="{{ url_for('static', filename='img/og-cover.png', _external=True) }}">
+    <meta name="twitter:image" content="{{ site_url }}{{ url_for('static', filename='img/og-cover.png') }}">
 
     <!-- Schema.org -->
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
-      "@type": "WebApplication",
-      "name": "Rutube Download Manager",
-      "alternateName": "Рутуб Загрузчик",
-      "url": "{{ request.url_root.rstrip('/') }}/",
-      "description": "Бесплатный онлайн-сервис для скачивания видео с Rutube в высоком качестве и конвертации в MP3.",
-      "applicationCategory": "MultimediaApplication",
-      "operatingSystem": "Any",
-      "inLanguage": "ru",
-      "offers": {
-        "@type": "Offer",
-        "price": "0",
-        "priceCurrency": "RUB"
-      },
-      "aggregateRating": {
-        "@type": "AggregateRating",
-        "ratingValue": "4.8",
-        "ratingCount": "1520"
-      }
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "{{ site_url }}/#organization",
+          "name": "{{ org_name }}",
+          "url": "{{ site_url }}/",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "{{ site_url }}{{ url_for('static', filename='img/logo.png') }}",
+            "width": 512,
+            "height": 512
+          }
+        },
+        {
+          "@type": "WebApplication",
+          "name": "{{ org_name }}",
+          "alternateName": "Рутуб Загрузчик",
+          "url": "{{ site_url }}/",
+          "description": "Бесплатный онлайн-сервис для скачивания видео с Rutube в высоком качестве и конвертации в MP3.",
+          "applicationCategory": "MultimediaApplication",
+          "operatingSystem": "Any",
+          "inLanguage": "ru",
+          "browserRequirements": "Установка не требуется; нужен включённый JavaScript",
+          "dateModified": "{{ site_updated }}",
+          "publisher": { "@id": "{{ site_url }}/#organization" },
+          "offers": {
+            "@type": "Offer",
+            "price": "0",
+            "priceCurrency": "RUB"
+          }
+        }
+      ]
     }
     </script>
 
-    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}">
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg', v=asset_version) }}">
     <link rel="alternate icon" href="/favicon.ico" type="image/x-icon">
-    <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/favicon.svg') }}">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='img/apple-touch-icon.png', v=asset_version) }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
+    <!-- woff2 отдаются с fonts.gstatic.com: без этого preconnect соединение к ним
+         поднимается с нуля, а CSS шрифтов блокирует рендер -->
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v=asset_version) }}">
+
+    <!-- Yandex.Metrika counter -->
+    <script type="text/javascript">
+        (function(m,e,t,r,i,k,a){
+            m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};
+            m[i].l=1*new Date();
+            for (var j = 0; j < document.scripts.length; j++) {if (document.scripts[j].src === r) { return; }}
+            k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)
+        })(window, document,'script','https://mc.yandex.ru/metrika/tag.js?id=113356579', 'ym');
+
+        ym(113356579, 'init', {ssr:true, clickmap:true, ecommerce:"dataLayer", referrer: document.referrer, url: location.href, accurateTrackBounce:true, trackLinks:true});
+    </script>
+    <!-- /Yandex.Metrika counter -->
+
+    <!-- РСЯ: загрузчик рекламы (один раз на страницу, только в <head>) -->
+    {% if ads_enabled %}{% include '_ads_loader.html' %}{% endif %}
 </head>
 <body>
+    <a class="skip-link" href="#main">Перейти к содержимому</a>
+    <!-- Yandex.Metrika counter (noscript) -->
+    <noscript><div><img src="https://mc.yandex.ru/watch/113356579" style="position:absolute; left:-9999px;" alt="" /></div></noscript>
+    <!-- /Yandex.Metrika counter -->
+
     <header class="app-header">
         <div class="container header-inner">
             <a href="/" class="logo">
@@ -69,14 +106,14 @@
                 </svg>
                 <span>Rutube <b>Downloader</b></span>
             </a>
-            <nav class="nav">
-                <a href="#" data-view="download" class="nav-link active">Скачивание</a>
-                <a href="#" data-view="playlist" class="nav-link">Плейлисты</a>
+            <nav class="nav" aria-label="Разделы сервиса">
+                <button type="button" data-view="download" class="nav-link active" aria-current="page">Скачивание</button>
+                <button type="button" data-view="playlist" class="nav-link">Плейлисты</button>
             </nav>
         </div>
     </header>
 
-    <main class="container">
+    <main id="main" class="container">
         <!-- ================= VIEW: DOWNLOAD ================= -->
         <section id="view-download" class="view active">
             <div class="hero">
@@ -85,26 +122,21 @@
             </div>
 
             <div class="input-card card">
+                <label class="visually-hidden" for="urlInput">Ссылки на видео Rutube — по одной на строку</label>
                 <textarea id="urlInput" class="url-input" rows="3"
                           placeholder="https://rutube.ru/video/...&#10;https://rutube.ru/shorts/...&#10;https://rutube.ru/yappy/..."></textarea>
                 <div class="input-actions">
-                    <div class="format-select">
-                        <label>Формат</label>
-                        <select id="formatSelect">
-                            <option value="video">Видео (MP4)</option>
-                            <option value="mp3">Аудио (MP3)</option>
-                        </select>
-                    </div>
-                    <div class="resolution-select" id="resolutionWrap" style="display:none">
-                        <label>Качество</label>
-                        <select id="resolutionSelect">
-                            <option value="best">Лучшее</option>
-                        </select>
-                    </div>
+                    <fieldset class="segmented" id="formatGroup">
+                        <legend class="visually-hidden">Формат файла</legend>
+                        <input class="seg-input" type="radio" id="fmtVideo" name="format" value="video" checked>
+                        <label class="seg-btn" for="fmtVideo"><span aria-hidden="true">🎬</span> Видео MP4</label>
+                        <input class="seg-input" type="radio" id="fmtMp3" name="format" value="mp3">
+                        <label class="seg-btn" for="fmtMp3"><span aria-hidden="true">🎵</span> Аудио MP3</label>
+                    </fieldset>
                     <div class="btn-group">
                         <button class="btn btn-primary" id="analyzeBtn">Анализировать</button>
-                        <button class="btn btn-outline" id="pasteBtn" title="Вставить из буфера">📋 Вставить</button>
-                        <button class="btn btn-outline" id="clearBtn" title="Очистить">🗑 Очистить</button>
+                        <button class="btn btn-outline" id="pasteBtn" title="Вставить из буфера"><span aria-hidden="true">📋</span> Вставить</button>
+                        <button class="btn btn-outline" id="clearBtn" title="Очистить"><span aria-hidden="true">🗑</span> Очистить</button>
                     </div>
                 </div>
             </div>
@@ -123,8 +155,9 @@
             <div id="bulkPanel" class="card bulk-panel hidden">
                 <div class="bulk-header">
                     <h3 id="bulkLabel">Найдено ссылок: 0</h3>
-                    <button class="btn btn-success btn-sm" id="bulkStreamBtn">⬇ Скачать все сейчас</button>
+                    <button class="btn btn-success btn-sm" id="bulkStreamBtn"><span aria-hidden="true">⬇</span> Скачать все сейчас</button>
                 </div>
+                <label class="visually-hidden" for="bulkUrls">Ссылки для массового скачивания — по одной на строку</label>
                 <textarea id="bulkUrls" class="url-input" rows="4" placeholder="Ссылки, по одной на строку"></textarea>
                 <p class="note-stream">«Скачать все сейчас» — скачивание начнётся автоматически для каждой ссылки.</p>
             </div>
@@ -136,16 +169,17 @@
             <p class="subtitle">Вставьте ссылку на плейлист или канал автора — мы подгрузим список видео для скачивания.</p>
 
             <div class="input-card card">
+                <label class="visually-hidden" for="playlistUrl">Ссылка на плейлист или канал Rutube</label>
                 <textarea id="playlistUrl" class="url-input" rows="2"
                           placeholder="https://rutube.ru/playlist/12345/&#10;https://rutube.ru/channel/67890/"></textarea>
                 <div class="input-actions">
-                    <div class="format-select">
-                        <label>Формат</label>
-                        <select id="playlistFormat">
-                            <option value="video">Видео (MP4)</option>
-                            <option value="mp3">Аудио (MP3)</option>
-                        </select>
-                    </div>
+                    <fieldset class="segmented" id="playlistFormatGroup">
+                        <legend class="visually-hidden">Формат файла для плейлиста</legend>
+                        <input class="seg-input" type="radio" id="plFmtVideo" name="playlistFormat" value="video" checked>
+                        <label class="seg-btn" for="plFmtVideo"><span aria-hidden="true">🎬</span> Видео MP4</label>
+                        <input class="seg-input" type="radio" id="plFmtMp3" name="playlistFormat" value="mp3">
+                        <label class="seg-btn" for="plFmtMp3"><span aria-hidden="true">🎵</span> Аудио MP3</label>
+                    </fieldset>
                     <div class="btn-group">
                         <button class="btn btn-primary" id="loadPlaylistBtn">Загрузить список</button>
                     </div>
@@ -165,6 +199,17 @@
             <div id="playlistList" class="pl-list"></div>
         </section>
 
+        <!-- Реклама РСЯ (Floor Ad) выносится в конец <body> — см. ниже -->
+
+        <!-- ================= Счётчик загрузок ================= -->
+        <section id="stats" class="stats hidden" aria-label="Статистика сервиса">
+            <p class="stats-strip">
+                <span class="stats-item"><b id="statDownloads">0</b> <span id="statDownloadsWord">файлов</span> скачано</span>
+                <span class="stats-dot" aria-hidden="true"></span>
+                <span class="stats-item"><b id="statVolume">0 Б</b> трафика</span>
+            </p>
+        </section>
+
         <!-- ================= SEO-блок (контент для поисковиков) ================= -->
         <section class="seo-content">
             <h2>Скачать видео с Rutube — бесплатно и без регистрации</h2>
@@ -179,6 +224,13 @@
                 <li>Конвертация в MP3 — извлекаем аудиодорожку автоматически</li>
                 <li>Массовая загрузка плейлистов и каналов (до 50 видео за раз)</li>
                 <li>Скачивание в одно нажатие — без регистрации и лишних шагов</li>
+            </ul>
+
+            <h2>Инструкции по скачиванию</h2>
+            <ul class="seo-guides">
+                {% for g in guides %}
+                <li><a href="/{{ g.slug }}">{{ g.h1 }}</a></li>
+                {% endfor %}
             </ul>
 
             <h2>Частые вопросы</h2>
@@ -196,6 +248,9 @@
     <footer class="app-footer">
         <div class="container">
             <p>Rutube Download Manager — неофициальный сервис. Все товарные знаки принадлежат их владельцам. Скачивайте только контент, который разрешено использовать.</p>
+            <p class="footer-links">
+                <a href="/terms">Условия использования сервиса</a> · <a href="/privacy">Политика конфиденциальности</a>
+            </p>
         </div>
     </footer>
 
@@ -208,6 +263,9 @@
         </div>
     </noscript>
 
-    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+    <!-- ================= Реклама РСЯ: Floor Ad (снизу экрана) ================= -->
+    {% if ads_enabled %}{% include '_ads_slot.html' %}{% endif %}
+
+    <script src="{{ url_for('static', filename='js/app.js', v=asset_version) }}"></script>
 </body>
 </html>

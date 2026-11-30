@@ -21,3 +21,18 @@ Thumbs.db
 
 # Временные файлы
 _tmp*
+# Скилы агента (устанавливаются через `npx skills add`, см. README)
+.agents/
+
+# выгрузки из Search Console / аналитика — не часть кода и не для репозитория
+reports/
+
+# локальная dev-обвязка и заметки о продакшене (не для публичного репозитория):
+# пути сервера, systemd/nginx, id рекламных блоков и аналитики, выгрузки GSC
+LOCAL.md
+.deployignore
+deploy.sh
+pull.sh
+infra/
+ads-src/
+skills-lock.json

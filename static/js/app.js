@@ -11,6 +11,13 @@ let playlistItems = [];      // для вкладки плейлистов
 let pendingBulkUrls = [];    // URL-ы для массовой панели
 
 // ---------- Helpers ----------
+// Формат выбирается сегментированными radio (name="format" /
+// "playlistFormat"), а не <select> — так вариант виден без клика.
+function getFormat(name) {
+    const checked = document.querySelector(`input[name="${name}"]:checked`);
+    return checked ? checked.value : 'video';
+}
+
 function fmtDuration(sec) {
     if (sec == null) return '';
     sec = Number(sec);
@@ -73,10 +80,19 @@ async function apiFetch(url, options = {}) {
 // ---------- Navigation ----------
 function switchView(viewName) {
     $$('.view').forEach(v => v.classList.remove('active'));
-    $$('.nav-link').forEach(l => l.classList.toggle('active', l.dataset.view === viewName));
+    // .nav-link теперь <button>: состояние вкладки отдаём и скринридеру,
+    // а не только визуальным классом .active
+    $$('.nav-link[data-view]').forEach(l => {
+        const on = l.dataset.view === viewName;
+        l.classList.toggle('active', on);
+        if (on) l.setAttribute('aria-current', 'page');
+        else l.removeAttribute('aria-current');
+    });
     const el = $(`#view-${viewName}`);
     if (el) el.classList.add('active');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const reduce = window.matchMedia &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
 }
 
 // ============================================================
@@ -96,7 +112,7 @@ async function analyze() {
         return;
     }
 
-    const fmt = $('#formatSelect').value;
+    const fmt = getFormat('format');
     $('#loading').classList.remove('hidden');
     $('#errorBox').classList.add('hidden');
     $('#metaResults').innerHTML = '';
@@ -231,7 +247,7 @@ $('#bulkStreamBtn').addEventListener('click', () => {
         showToast('Нет ссылок для скачивания', 'warning');
         return;
     }
-    const fmt = $('#formatSelect').value;
+    const fmt = getFormat('format');
     urls.forEach((u, i) => {
         setTimeout(() => {
             const qs = new URLSearchParams({ url: u });
@@ -333,7 +349,7 @@ function updatePlaylistHeaderVisibility() {
 }
 
 async function addSelectedPlaylist() {
-    const fmt = $('#playlistFormat').value;
+    const fmt = getFormat('playlistFormat');
     const selected = [];
     document.querySelectorAll('#playlistList input[type="checkbox"]:checked').forEach(cb => {
         const item = playlistItems[Number(cb.dataset.pl)];
@@ -359,6 +375,64 @@ async function addSelectedPlaylist() {
             showToast(`Скачивание ${i + 1} из ${selected.length} началось`, 'success');
         }, 400 * i);
     });
+}
+
+// ============================================================
+// Счётчик загрузок
+// ============================================================
+// Пока загрузок мало, счётчик не показываем: «3 файла» выглядит хуже, чем ничего
+const COUNTER_MIN_SHOW = 25;
+
+function pluralRu(n, one, few, many) {
+    const mod10 = n % 10;
+    const mod100 = n % 100;
+    if (mod10 === 1 && mod100 !== 11) return one;
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few;
+    return many;
+}
+
+function formatBytes(bytes) {
+    if (!bytes) return '0 Б';
+    const units = ['Б', 'КБ', 'МБ', 'ГБ', 'ТБ'];
+    const i = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
+    const value = bytes / Math.pow(1024, i);
+    const digits = (i === 0 || value >= 100) ? 0 : 1;
+    return `${value.toFixed(digits).replace('.', ',')} ${units[i]}`;
+}
+
+function animateNumber(el, target, duration = 900) {
+    const start = performance.now();
+    const step = (now) => {
+        const p = Math.min(1, (now - start) / duration);
+        const eased = 1 - Math.pow(1 - p, 3);
+        el.textContent = Math.round(target * eased).toLocaleString('ru-RU');
+        if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+}
+
+async function loadDownloadCounter() {
+    const block = $('#stats');
+    if (!block) return;
+    try {
+        const res = await fetch('/api/stats', { headers: { 'Accept': 'application/json' } });
+        if (!res.ok) return;
+        const data = await res.json();
+        const downloads = Number(data.downloads) || 0;
+        if (downloads < COUNTER_MIN_SHOW) return;
+
+        $('#statDownloadsWord').textContent = pluralRu(downloads, 'файл', 'файла', 'файлов');
+        $('#statVolume').textContent = formatBytes(Number(data.bytes) || 0);
+        block.classList.remove('hidden');
+
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            $('#statDownloads').textContent = downloads.toLocaleString('ru-RU');
+        } else {
+            animateNumber($('#statDownloads'), downloads);
+        }
+    } catch {
+        // Счётчик не критичен: молча оставляем его скрытым
+    }
 }
 
 // ============================================================
@@ -397,9 +471,11 @@ function initEvents() {
     });
 
     // Меняем подпись кнопки при смене формата
-    $('#formatSelect').addEventListener('change', () => {
-        const fmt = $('#formatSelect').value;
-        $('#analyzeBtn').textContent = fmt === 'mp3' ? 'Анализировать (MP3)' : 'Анализировать';
+    $$('input[name="format"]').forEach(radio => {
+        radio.addEventListener('change', () => {
+            $('#analyzeBtn').textContent =
+                getFormat('format') === 'mp3' ? 'Анализировать (MP3)' : 'Анализировать';
+        });
     });
 
     // Плейлисты
@@ -414,6 +490,9 @@ function initEvents() {
     $('#urlInput').addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) analyze();
     });
+
+    // Счётчик загрузок
+    loadDownloadCounter();
 }
 
 // ---------- Init ----------

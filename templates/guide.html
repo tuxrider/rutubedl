@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>{{ guide.title }}</title>
+    <meta name="description" content="{{ guide.description }}">
+    <meta name="robots" content="index, follow, max-image-preview:large">
+    <meta name="author" content="Rutube Download Manager">
+    <link rel="canonical" href="{{ site_url }}/{{ guide.slug }}">
+    <meta name="theme-color" content="#0f1117">
+
+    <!-- Open Graph: type=article для инструкций -->
+    <meta property="og:type" content="article">
+    <meta property="og:site_name" content="Rutube Download Manager">
+    <meta property="og:title" content="{{ guide.title }}">
+    <meta property="og:description" content="{{ guide.description }}">
+    <meta property="og:url" content="{{ site_url }}/{{ guide.slug }}">
+    <meta property="og:locale" content="ru_RU">
+    <meta property="og:image" content="{{ site_url }}{{ url_for('static', filename='img/og-cover.png') }}">
+    <meta property="og:updated_time" content="{{ guide.updated }}">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{{ guide.title }}">
+    <meta name="twitter:description" content="{{ guide.description }}">
+    <meta name="twitter:image" content="{{ site_url }}{{ url_for('static', filename='img/og-cover.png') }}">
+
+    <!-- Разметка: Organization + Article + BreadcrumbList.
+         Breadcrumbs ниже продублированы видимым блоком — разметка обязана
+         описывать то, что реально показано на странице. -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "{{ site_url }}/#organization",
+          "name": "Rutube Download Manager",
+          "url": "{{ site_url }}/",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "{{ site_url }}{{ url_for('static', filename='img/logo.png') }}",
+            "width": 512,
+            "height": 512
+          }
+        },
+        {
+          "@type": "Article",
+          "headline": {{ guide.h1 | tojson }},
+          "description": {{ guide.description | tojson }},
+          "inLanguage": "ru",
+          "datePublished": {{ guide.updated | tojson }},
+          "dateModified": {{ guide.updated | tojson }},
+          "author": { "@id": "{{ site_url }}/#organization" },
+          "publisher": { "@id": "{{ site_url }}/#organization" },
+          "image": "{{ site_url }}{{ url_for('static', filename='img/og-cover.png') }}",
+          "mainEntityOfPage": "{{ site_url }}/{{ guide.slug }}"
+        },
+        {
+          "@type": "BreadcrumbList",
+          "itemListElement": [
+            { "@type": "ListItem", "position": 1, "name": "Главная", "item": "{{ site_url }}/" },
+            { "@type": "ListItem", "position": 2, "name": {{ guide.h1 | tojson }}, "item": "{{ site_url }}/{{ guide.slug }}" }
+          ]
+        }
+      ]
+    }
+    </script>
+
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg', v=asset_version) }}">
+    <link rel="alternate icon" href="/favicon.ico" type="image/x-icon">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='img/apple-touch-icon.png', v=asset_version) }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v=asset_version) }}">
+
+    <!-- Yandex.Metrika counter -->
+    <script type="text/javascript">
+        (function(m,e,t,r,i,k,a){
+            m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};
+            m[i].l=1*new Date();
+            for (var j = 0; j < document.scripts.length; j++) {if (document.scripts[j].src === r) { return; }}
+            k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)
+        })(window, document,'script','https://mc.yandex.ru/metrika/tag.js?id=113356579', 'ym');
+
+        ym(113356579, 'init', {ssr:true, clickmap:true, ecommerce:"dataLayer", referrer: document.referrer, url: location.href, accurateTrackBounce:true, trackLinks:true});
+    </script>
+    <!-- /Yandex.Metrika counter -->
+
+    {% if ads_enabled %}{% include '_ads_loader.html' %}{% endif %}
+</head>
+<body>
+    <a class="skip-link" href="#main">Перейти к содержимому</a>
+    <noscript><div><img src="https://mc.yandex.ru/watch/113356579" style="position:absolute; left:-9999px;" alt="" /></div></noscript>
+
+    <header class="app-header">
+        <div class="container header-inner">
+            <a href="/" class="logo">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                </svg>
+                <span>Rutube <b>Downloader</b></span>
+            </a>
+            <nav class="nav" aria-label="Разделы сервиса">
+                <a href="/" class="nav-link">Скачивание</a>
+            </nav>
+        </div>
+    </header>
+
+    <main id="main" class="container">
+        <article class="legal guide">
+            <nav class="breadcrumbs" aria-label="Хлебные крошки">
+                <a href="/">Главная</a>
+                <span aria-hidden="true">/</span>
+                <span aria-current="page">{{ guide.h1 }}</span>
+            </nav>
+
+            <h1>{{ guide.h1 }}</h1>
+            <p class="legal-meta">Обновлено {{ guide.updated | strftime_ru }} · сервис без регистрации</p>
+
+            <p class="legal-lead">{{ guide.intro }}</p>
+
+            <section id="fakty">
+                <h2>Что важно знать</h2>
+                <dl class="facts">
+                    {% for k, v in guide.facts %}
+                    <dt>{{ k }}</dt>
+                    <dd>{{ v }}</dd>
+                    {% endfor %}
+                </dl>
+            </section>
+
+            <section id="shagi">
+                <h2>Пошагово</h2>
+                <ol class="guide-steps">
+                    {% for step in guide.steps %}
+                    <li>{{ step }}</li>
+                    {% endfor %}
+                </ol>
+                <p class="guide-cta"><a class="btn btn-primary" href="/">Открыть загрузчик</a></p>
+            </section>
+
+            <section id="voprosy">
+                <h2>Частые вопросы</h2>
+                {% for q, a in guide.faqs %}
+                <h3>{{ q }}</h3>
+                <p>{{ a }}</p>
+                {% endfor %}
+            </section>
+
+            {% if guide.related %}
+            <section id="pokhozhie">
+                <h2>Читать дальше</h2>
+                <ul class="guide-related">
+                    {% for slug in guide.related %}
+                    {% set g = guides_by_slug[slug] %}
+                    <li><a href="/{{ slug }}">{{ g.h1 }}</a> — {{ g.description | truncate(90, true) }}</li>
+                    {% endfor %}
+                </ul>
+            </section>
+            {% endif %}
+
+            <section id="prava">
+                <h2>Про права на контент</h2>
+                <p>Сервис неофициальный: он отдаёт тот же поток, который доступен в плеере, и не
+                    обходит ограничения приватности. Скачивайте только то, на что у вас есть права
+                    или разрешение правообладателя — например собственные загрузки и материалы со
+                    свободной лицензией. Подробнее — в <a href="/terms">условиях использования</a>.</p>
+            </section>
+        </article>
+    </main>
+
+    <footer class="app-footer">
+        <div class="container">
+            <p>Rutube Download Manager — неофициальный сервис. Все товарные знаки принадлежат их владельцам. Скачивайте только контент, который разрешено использовать.</p>
+            <p class="footer-links">
+                <a href="/">Главная</a> ·
+                <a href="/terms">Условия использования сервиса</a> ·
+                <a href="/privacy">Политика конфиденциальности</a>
+            </p>
+        </div>
+    </footer>
+
+    {% if ads_enabled %}{% include '_ads_slot.html' %}{% endif %}
+</body>
+</html>

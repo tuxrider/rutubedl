@@ -1,0 +1,12 @@
+# Нормализация концов строк: в репозитории только LF.
+# Иначе файл, открытый в Windows-редакторе, показывает diff «изменена каждая строка».
+* text=auto eol=lf
+
+*.png binary
+*.ico binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.pdf binary
+*.woff binary
+*.woff2 binary

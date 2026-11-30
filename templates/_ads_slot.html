@@ -1,0 +1,39 @@
+{#
+  РСЯ, Floor Ad — sticky-лента, выезжающая снизу экрана.
+
+  Почему тут нет контейнера (в отличие от старого R-A-20365352-12):
+  floorAd не использует renderTo, AdvManager создаёт свой фиксированный слой
+  сам (в context.js: shouldShowStickyAd -> _floorAdSlot = createSlot({offset...}),
+  возможно вообще в shadow DOM — флаг STICKY_AD_IN_SHADOW_DOM). Значит,
+  разбор строки «куда ставить» влияет только на читаемость кода: сам скрипт
+  держим в конце <body>, чтобы он не попадал в поток рабочей зоны и не
+  зависел от переключения вкладок (display:none).
+
+  Платформа привязана к блоку, а не выбирается по желанию (см. app.py):
+  "desktop" не отрисуется на телефоне, "touch" — на ПК. Оба пуша в одном
+  файле безопасны: несовпадение = PLATFORM_MISMATCH_NO_RENDER (тихий пропуск).
+#}
+{% if ads_floor_desktop %}
+<!-- Yandex.RTB Floor Ad (ПК): {{ ads_floor_desktop }} -->
+<script>
+window.yaContextCb.push(() => {
+    Ya.Context.AdvManager.render({
+        "blockId": "{{ ads_floor_desktop }}",
+        "type": "floorAd",
+        "platform": "desktop"
+    })
+})
+</script>
+{% endif %}
+{% if ads_floor_mobile %}
+<!-- Yandex.RTB Floor Ad (мобильные): {{ ads_floor_mobile }} -->
+<script>
+window.yaContextCb.push(() => {
+    Ya.Context.AdvManager.render({
+        "blockId": "{{ ads_floor_mobile }}",
+        "type": "floorAd",
+        "platform": "touch"
+    })
+})
+</script>
+{% endif %}

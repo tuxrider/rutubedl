@@ -1,4 +1,7 @@
 :root {
+    /* нативные контролы (select, скроллбар, автозаполнение) должны быть
+       тёмными вместе с темой сайта */
+    color-scheme: dark;
     --bg: #0f1117;
     --bg-secondary: #171a23;
     --bg-card: #1c202b;
@@ -26,6 +29,46 @@
 
 html {
     font-size: 16px;
+}
+
+/* ---------- Доступность ---------- */
+/* Единственный универсальный индикатор фокуса: раньше .url-input:focus
+   просто убирал outline, и клавиатура оставалась без видимого фокуса (WCAG 2.4.7). */
+:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+
+.skip-link {
+    position: absolute;
+    left: -9999px;
+    top: auto;
+    z-index: 2147483647;
+    padding: 10px 16px;
+    background: var(--bg-card);
+    color: var(--text);
+    border: 1px solid var(--primary);
+    border-radius: var(--radius-sm);
+}
+
+.skip-link:focus {
+    left: 12px;
+    top: 12px;
+}
+
+/* Текст для скринридеров, невидимый визуально */
+.visually-hidden {
+    position: absolute !important;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
 }
 
 body {
@@ -85,12 +128,24 @@ body {
 }
 
 .nav-link {
+    /* .nav-link теперь может быть <button>: без этих сбросов кнопка получает
+       системный шрифт и серую подложку. font: inherit — чтобы размер остался
+       наследуемым, как был у <a> */
+    font: inherit;
+    background: none;
+    border: none;
+    cursor: pointer;
     color: var(--text-muted);
     text-decoration: none;
     padding: 8px 14px;
     border-radius: var(--radius-sm);
     transition: all 0.15s;
     font-weight: 500;
+}
+
+.nav-link[aria-current="page"] {
+    color: var(--primary);
+    background: rgba(79, 124, 255, 0.12);
 }
 
 .nav-link:hover {
@@ -179,7 +234,8 @@ h2 {
 }
 
 .url-input:focus {
-    outline: none;
+    /* outline не убираем: на тёмном фоне одна смена цвета рамки почти незаметна */
+    outline-color: var(--primary);
     border-color: var(--primary);
 }
 
@@ -217,6 +273,81 @@ h2 {
     font-size: 0.9rem;
     min-width: 160px;
     cursor: pointer;
+}
+
+/* ---------- Сегментированный выбор формата (MP4 / MP3) ----------
+   Замена <select>: возможность сразу видна, а не спрятана под стрелку.
+   Сделано на нативных radio + label: группировка, переключение стрелками,
+   фокус и «выбрано» достаются бесплатно, свой ARIA не нужен. */
+.segmented {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin: 0;
+    padding: 4px;
+    border: 1px solid var(--border);
+    border-radius: 40px;
+    background: var(--bg);
+}
+
+/* скрыт, но остаётся фокусировable (иначе клавиатура теряет переключатель) */
+.seg-input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+    opacity: 0;
+}
+
+.seg-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 16px;
+    min-height: 38px; /* зона нажатия с запасом относительно WCAG 2.5.8 (24px) */
+    border-radius: 40px;
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: var(--text-muted);
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.15s, color 0.15s;
+}
+
+.seg-btn:hover {
+    color: var(--text);
+    background: var(--bg-hover);
+}
+
+.seg-input:checked + .seg-btn {
+    /* не var(--primary): белый на #4f7cff даёт 3.71:1 — ниже AA для 14px.
+       --primary-hover (#3d67e8) даёт 4.88:1 при том же синем оттенке */
+    background: var(--primary-hover);
+    color: #fff;
+    font-weight: 600;
+}
+
+/* фокус с клавиатуры показываем на видимой кнопке */
+.seg-input:focus-visible + .seg-btn {
+    outline: 2px solid var(--primary);
+    outline-offset: 3px;
+}
+
+@media (max-width: 480px) {
+    .segmented {
+        display: flex;
+        width: 100%;
+    }
+
+    .segmented .seg-btn {
+        flex: 1;
+        justify-content: center;
+    }
 }
 
 .btn-group {
@@ -678,7 +809,10 @@ h2 {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    z-index: 1000;
+    /* Максимум: Floor Ad (РСЯ) — фикированная лента внизу экрана, как раз
+       под тостами, и её собственный z-index нам не подконтролен. Сообщения
+       «файл готов» / «ошибка» не должны прятаться за рекламой. */
+    z-index: 2147483647;
 }
 
 .toast {
@@ -719,6 +853,90 @@ h2 {
 
 .bulk-header h3 {
     font-size: 1rem;
+}
+
+/* ---------- Реклама РСЯ ---------- */
+/* Контейнер резервирует высоту под блок, чтобы при загрузке объявления
+   страница не «прыгала» (CLS). Если в кабинете РСЯ у блока другой формат,
+   поправьте min-height под его реальную высоту. */
+.ad-slot {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    margin: 4px 0 28px;
+    min-height: 280px;
+    overflow: hidden; /* объявление не должно вылезать за колонку */
+}
+
+.ad-slot > div {
+    width: 100%;
+}
+
+/* ---------- Счётчик загрузок ---------- */
+.stats {
+    margin: 4px 0 28px;
+}
+
+.stats-strip {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    padding: 14px 22px;
+    border-radius: var(--radius);
+    border: 1px solid rgba(79, 124, 255, 0.22);
+    background-color: var(--bg-card);
+    background-image: radial-gradient(120% 170% at 50% 0%, rgba(0, 91, 255, 0.13), transparent 62%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    font-size: 0.88rem;
+    color: var(--text-muted);
+    text-align: center;
+}
+
+.stats-item {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+}
+
+.stats-strip b {
+    color: var(--text);
+    font-size: 1.04rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums; /* цифры не «прыгают» при анимации */
+}
+
+.stats-dot {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: rgba(139, 147, 167, 0.55);
+    flex-shrink: 0;
+}
+
+@media (max-width: 768px) {
+    /* Пункты меню переносим на узких экранах, чтобы не появился горизонтальный скролл */
+    .nav {
+        flex-wrap: wrap;
+    }
+}
+
+@media (max-width: 480px) {
+    .ad-slot {
+        min-height: 260px;
+        margin-bottom: 20px;
+    }
+
+    .stats-strip {
+        flex-direction: column;
+        gap: 4px;
+        padding: 12px 16px;
+    }
+
+    .stats-dot {
+        display: none;
+    }
 }
 
 /* ---------- SEO content ---------- */
@@ -800,5 +1018,241 @@ h2 {
     .task-progress-wrap {
         width: 100%;
         order: 5;
+    }
+}
+
+/* ---------- Правовые страницы (условия использования) ---------- */
+.legal {
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 36px 0 60px;
+}
+
+.legal-back {
+    display: inline-block;
+    margin-bottom: 20px;
+    color: var(--text-muted);
+    text-decoration: none;
+    font-size: 0.88rem;
+    transition: color 0.15s;
+}
+
+.legal-back:hover {
+    color: var(--primary);
+}
+
+.legal h1 {
+    font-size: 2rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+    margin-bottom: 8px;
+}
+
+.legal-meta {
+    color: var(--text-muted);
+    font-size: 0.82rem;
+    margin-bottom: 22px;
+}
+
+.legal-lead {
+    color: var(--text);
+    font-size: 0.95rem;
+    line-height: 1.7;
+    padding: 16px 18px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--primary);
+    background: var(--bg-card);
+    margin-bottom: 26px;
+}
+
+.legal-toc {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 22px 20px;
+}
+
+.legal-toc-title {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 10px;
+}
+
+.legal-toc ol {
+    margin: 0;
+    padding-left: 20px;
+}
+
+.legal-toc li {
+    margin-bottom: 6px;
+}
+
+.legal-toc a {
+    color: var(--text);
+    font-size: 0.9rem;
+    text-decoration: none;
+    border-bottom: 1px solid transparent;
+    transition: color 0.15s, border-color 0.15s;
+}
+
+.legal-toc a:hover {
+    color: var(--primary);
+    border-color: var(--primary);
+}
+
+.legal section {
+    margin-top: 34px;
+    scroll-margin-top: 84px;
+}
+
+.legal h2 {
+    font-size: 1.2rem;
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+}
+
+.legal p,
+.legal li {
+    color: var(--text-muted);
+    font-size: 0.92rem;
+    line-height: 1.75;
+    margin-bottom: 10px;
+}
+
+.legal ul {
+    padding-left: 22px;
+    margin-bottom: 14px;
+}
+
+.legal li {
+    margin-bottom: 8px;
+}
+
+/* Ссылки в тексте юридических/инструкционных страниц.
+   :not(.btn) обязательно: без него это правило (специфичность 0,1,1) перебивало
+   .btn-primary (0,1,0), и кнопка получала синий текст на синем фоне —
+   «Открыть загрузчик» был невидим, а на :hover едва различим. */
+.legal a:not(.btn) {
+    color: var(--primary);
+    text-decoration: none;
+    border-bottom: 1px solid rgba(79, 124, 255, 0.35);
+}
+
+.legal a:not(.btn):hover {
+    border-color: var(--primary);
+}
+
+/* ---------- Инструкционные страницы ---------- */
+.breadcrumbs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    margin-bottom: 18px;
+}
+
+.breadcrumbs a {
+    color: var(--text-muted);
+    text-decoration: none;
+    border-bottom: none; /* перебиваем .legal a: в хлебных крошках подчёркивание лишнее */
+}
+
+.breadcrumbs a:hover {
+    color: var(--primary);
+    border-color: transparent;
+}
+
+.legal h3 {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--text);
+    margin: 20px 0 6px;
+}
+
+.facts {
+    display: grid;
+    grid-template-columns: minmax(120px, max-content) 1fr;
+    gap: 10px 20px;
+}
+
+.facts dt {
+    color: var(--text);
+    font-weight: 600;
+    font-size: 0.88rem;
+}
+
+.facts dd {
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    line-height: 1.65;
+}
+
+.guide-steps {
+    padding-left: 22px;
+    margin-bottom: 18px;
+}
+
+.guide-steps li {
+    margin-bottom: 12px;
+}
+
+.guide-related {
+    padding-left: 20px;
+}
+
+.guide-related a {
+    border-bottom: none;
+}
+
+@media (max-width: 600px) {
+    .facts {
+        grid-template-columns: 1fr;
+        gap: 4px;
+    }
+
+    .facts dd {
+        margin-bottom: 12px;
+    }
+}
+
+.footer-links {
+    margin-top: 10px;
+}
+
+.footer-links a {
+    color: var(--text-muted);
+    text-decoration: none;
+    border-bottom: 1px solid var(--border);
+    transition: color 0.15s, border-color 0.15s;
+}
+
+.footer-links a:hover {
+    color: var(--primary);
+    border-color: var(--primary);
+}
+
+@media (max-width: 768px) {
+    .legal h1 { font-size: 1.5rem; }
+
+    .legal section { margin-top: 28px; }
+}
+
+/* ---------- Уважение к prefers-reduced-motion (WCAG 2.3.3) ---------- */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
     }
 }
