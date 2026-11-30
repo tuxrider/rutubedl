@@ -3,6 +3,8 @@
 Веб-сервис для скачивания видео с [Rutube](https://rutube.ru): MP4 в доступном качестве,
 аудио в MP3, вертикальные ролики Shorts/Yappy, а также плейлисты и каналы целиком.
 
+**Живой пример:** <https://rutubedl.ru>
+
 > Self-hosted downloader for Rutube (video / Shorts / Yappy / playlists), MP4 and
 > MP3 output, streaming download without server-side queueing.
 
