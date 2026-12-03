@@ -3,9 +3,9 @@ from __future__ import annotations
 import abc
 import enum
 import json
+import queue
 import re
 import shutil
-import sys
 import time
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
@@ -31,6 +31,11 @@ requests.sessions.Session.__init__ = _no_proxy_session_init
 FORBIDDEN_CHARS = ('/', '\\', ':', '*', '?', '"', '<', '>', '|',)
 TIMEOUT = 5
 RETRY = 5
+# Кусок при потоковой передаче. Без этого всё тело ответа оседает в RAM:
+# requests.get без stream=True буферизует ответ целиком, и на роликах по 600+ МБ
+# это заканчивалось OOM-kill'ом юнита (journalctl: «Failed with result
+# 'oom-kill'», пики 520–608 МБ при 951 МБ на сервере).
+CHUNK_SIZE = 1 << 20
 DATA_URL_TEMPLATE = r'https://rutube.ru/api/play/options/{}/?no_404=true&referer=https%253A%252F%252Frutube.ru&pver=v2'
 YAPPY_URL_TEMPLATE = r'https://rutube.ru/pangolin/api/web/yappy/yappypage/?client=wdp&source=shorts&videoId={}'
 PLAYLIST_API_TEMPLATE = r'https://rutube.ru/api/video/pl/{}/?page=1&per_page=50'
@@ -248,13 +253,16 @@ class RutubeVideo(VideoAbstract):
         return f'{base_uri[:base_uri.index(".m3u8")]}/{segment_uri.split("/")[-1]}'
 
     @staticmethod
-    def _get_data_with_retry(uri: Text) -> requests.Response:
+    def _get_data_with_retry(uri: Text, stream: bool = False) -> requests.Response:
         last_exc = None
         for attempt in range(RETRY):
             try:
-                r = requests.get(uri, headers=HEADERS, timeout=15)
+                r = requests.get(uri, headers=HEADERS, timeout=15, stream=stream)
                 if r.status_code == 200:
                     return r
+                # при stream тело не читано — соединение надо закрыть явно,
+                # иначе оно висит в пуле до таймаута
+                r.close()
                 last_exc = RuntimeError(f'HTTP {r.status_code} для {uri}')
             except Exception as e:
                 last_exc = e
@@ -262,27 +270,50 @@ class RutubeVideo(VideoAbstract):
                 time.sleep(min(2 ** attempt, 5))
         raise last_exc or RuntimeError(f'Не удалось получить {uri}')
 
-    def _get_segment_data_by_uri(self, uri: Text) -> requests.Response:
-        return self._get_data_with_retry(uri)
+    def _get_segment_data_by_uri(self, uri: Text, stream: bool = False) -> requests.Response:
+        return self._get_data_with_retry(uri, stream=stream)
 
-    def _get_segment_content(self, args) -> bytes:
-        uri, bar = args
-        primary = self._make_segment_uri(self._base_path, uri)
-        last_exc = None
-        # Пробуем основной путь, затем запасной (если отличается)
-        tried = set()
-        for segment_uri in (primary, self._make_segment_uri(self._reserve_path, uri)):
-            if segment_uri in tried:
+    def _segment_uris(self, uri: Text) -> List[Text]:
+        """Основной и запасной адрес сегмента, без повторов и пустых."""
+        out: List[Text] = []
+        for path in (self._base_path, self._reserve_path):
+            if not path:
                 continue
-            tried.add(segment_uri)
+            candidate = self._make_segment_uri(path, uri)
+            if candidate not in out:
+                out.append(candidate)
+        return out
+
+    def _iter_segment(self, uri: Text, bar: Optional[Callable] = None):
+        """Куски сегмента размером CHUNK_SIZE, без удержания всего тела в RAM.
+
+        Запасной адрес пробуется только пока не ушло ни одного байта, иначе
+        клиенту досталась бы склейка из двух разных потоков.
+        """
+        last_exc = None
+        for segment_uri in self._segment_uris(uri):
+            emitted = 0
             try:
-                r = self._get_segment_data_by_uri(segment_uri)
+                with self._get_segment_data_by_uri(segment_uri, stream=True) as r:
+                    for chunk in r.iter_content(chunk_size=CHUNK_SIZE):
+                        if not chunk:
+                            continue
+                        emitted += len(chunk)
+                        yield chunk
                 if bar:
                     bar()
-                return r.content
-            except Exception as e:
-                last_exc = e
-        raise last_exc
+                return
+            except Exception as exc:
+                last_exc = exc
+                if emitted:
+                    break
+        if last_exc:
+            raise last_exc
+
+    def _get_segment_content(self, args) -> bytes:
+        """Весь сегмент в памяти — используется многопоточной записью на диск."""
+        uri, bar = args
+        return b''.join(self._iter_segment(uri, bar))
 
     def estimate_size(self) -> int:
         """Быстрая оценка размера: размер первого сегмента x количество сегментов."""
@@ -324,32 +355,77 @@ class RutubeVideo(VideoAbstract):
             return 0
 
     def iter_segments(self):
-        """Потоковый итератор байт сегментов."""
+        """Потоковый итератор байтов видео — кусками, а не целыми сегментами.
+
+        Так /api/stream держит в памяти один CHUNK_SIZE независимо от того,
+        сколько сегментов в плейлисте (на progressive-рендере сегмент один,
+        и он же — весь файл).
+        """
         for uri in self._get_segment_urls():
-            yield self._get_segment_content((uri, lambda: None))
+            yield from self._iter_segment(uri)
 
-    @staticmethod
-    def _write_from_deque(deq, stream, flag):
-        while True:
-            if deq:
-                stream.write(deq.popleft())
-            if flag:
-                break
+    def _write_threads(self, bar, stream: BinaryIO, workers: int = 2,
+                       buffer_chunks: int = None) -> None:
+        """Параллельная закачка сегментов с ОГРАНИЧЕННЫМ буфером.
 
-    def _write_threads(self, bar, stream: BinaryIO, workers: int = 2):
-        deq = deque(maxlen=sys.maxsize)
-        flag = []
-        writer = Thread(target=self._write_from_deque, args=(deq, stream, flag), daemon=True)
+        deque(maxlen=sys.maxsize) в связке с pool.map (отдаёт всё сразу) означали,
+        что воркеры качают в память весь ролик, даже если запись не успевает.
+        Здесь окно ограничено: не больше `workers` сегментов в полёте и
+        `workers * 2` — в очереди на запись.
+        """
+        urls = self._get_segment_urls()
+
+        # Один сегмент = весь файл: пишем кусками, не собирая его целиком.
+        if len(urls) <= 1:
+            for uri in urls:
+                for chunk in self._iter_segment(uri, bar):
+                    stream.write(chunk)
+            return
+
+        q: 'queue.Queue' = queue.Queue(maxsize=buffer_chunks or workers * 2)
+        error: List[BaseException] = []
+        sentinel = object()
+
+        def pump() -> None:
+            while True:
+                item = q.get()
+                if item is sentinel:
+                    return
+                try:
+                    stream.write(item)
+                except Exception as exc:      # диск/сокет могли умереть раньше
+                    error.append(exc)
+                    return
+
+        writer = Thread(target=pump, daemon=True)
         writer.start()
-        with ThreadPoolExecutor(max_workers=workers) as pool:
-            for content in pool.map(
-                    self._get_segment_content,
-                    [(uri, bar) for uri in self._get_segment_urls()]
-            ):
-                deq.append(content)
-            else:
-                flag.append(True)
-                writer.join()
+        try:
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                pending = deque()
+                it = iter(urls)
+                for _ in range(workers):
+                    try:
+                        pending.append(pool.submit(self._get_segment_content,
+                                                   (next(it), bar)))
+                    except StopIteration:
+                        break
+                while pending:
+                    if error:
+                        raise error[0]
+                    content = pending.popleft().result()
+                    q.put(content)
+                    try:
+                        pending.append(pool.submit(self._get_segment_content,
+                                                   (next(it), bar)))
+                    except StopIteration:
+                        pass
+        except Exception as exc:
+            error.append(exc)
+        finally:
+            q.put(sentinel)
+            writer.join()
+        if error:
+            raise error[0]
 
     def _write(self, stream: BinaryIO, workers: int = 0, progress_cb: Optional[Callable] = None, **kwargs):
         urls = self._get_segment_urls()
@@ -367,7 +443,8 @@ class RutubeVideo(VideoAbstract):
             self._write_threads(bar, stream, workers)
         else:
             for uri in urls:
-                stream.write(self._get_segment_content((uri, bar)))
+                for chunk in self._iter_segment(uri, bar):
+                    stream.write(chunk)
 
     def download_to_file(self, path, progress_cb: Optional[Callable] = None, workers: int = 2, **kwargs):
         """Скачивание видео/аудио в файл с колбэком прогресса progress_cb(done, total)."""
@@ -403,13 +480,20 @@ class YappyVideo(VideoAbstract):
     def download_to_file(self, path, progress_cb: Optional[Callable] = None, workers: int = 1, **kwargs):
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
-        with open(path, 'wb') as stream:
-            r = requests.get(self._link, headers=HEADERS, timeout=30)
+        with requests.get(self._link, headers=HEADERS, timeout=30, stream=True) as r:
             if r.status_code != 200:
                 raise RuntimeError(f'Ошибка скачивания: HTTP {r.status_code}')
-            stream.write(r.content)
-            if progress_cb:
-                progress_cb(1, 1)
+            total = int(r.headers.get('Content-Length', 0) or 0)
+            done = 0
+            with open(path, 'wb') as stream:
+                # было stream.write(r.content) — весь ролик в оперативке
+                for chunk in r.iter_content(chunk_size=CHUNK_SIZE):
+                    if not chunk:
+                        continue
+                    stream.write(chunk)
+                    done += len(chunk)
+                    if progress_cb:
+                        progress_cb(done, total or done)
 
 
 class BasePlaylist(abc.ABC):
