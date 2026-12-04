@@ -364,68 +364,90 @@ class RutubeVideo(VideoAbstract):
         for uri in self._get_segment_urls():
             yield from self._iter_segment(uri)
 
-    def _write_threads(self, bar, stream: BinaryIO, workers: int = 2,
-                       buffer_chunks: int = None) -> None:
-        """Параллельная закачка сегментов с ОГРАНИЧЕННЫМ буфером.
+    # Сколько КУСКОВ (не сегментов) висит в буфере на один качаемый сегмент.
+    # Окно обязательно в байтах: сегмент 4K-потока — это десятки мегабайт,
+    # и лимит «2 сегмента в полёте» спокойно стоил 400+ МБ, что на этом сервере
+    # упиралось в MemoryHigh и превращалось в ступор всего хоста.
+    SEGMENT_BUFFER_CHUNKS = 8
 
-        deque(maxlen=sys.maxsize) в связке с pool.map (отдаёт всё сразу) означали,
-        что воркеры качают в память весь ролик, даже если запись не успевает.
-        Здесь окно ограничено: не больше `workers` сегментов в полёте и
-        `workers * 2` — в очереди на запись.
+    _SEGMENT_END = object()
+
+    def _write_threads(self, bar, stream: BinaryIO, workers: int = 2,
+                       chunks_per_segment: int = None) -> None:
+        """Параллельная закачка сегментов с буфером, ограниченным в БАЙТАХ.
+
+        На каждый сегмент в полёте — своя `queue.Queue(maxsize=cap)`: воркер
+        кладёт куски и блокируется, когда его буфер полон. Таким образом быстрые
+        сеть-против-медленной-защите не дают накопить в памяти весь ролик:
+        максимум = workers * cap * CHUNK_SIZE (по умолчанию 16 МБ).
+
+        Порядок записи соблюдается: буферы сегментов читаются строго по порядку
+        плейлиста, поэтому на выходе всё ещё корректный MP4/TX-поток.
         """
         urls = self._get_segment_urls()
 
-        # Один сегмент = весь файл: пишем кусками, не собирая его целиком.
+        # Один сегмент = весь файл: и так пишем кусками.
         if len(urls) <= 1:
             for uri in urls:
                 for chunk in self._iter_segment(uri, bar):
                     stream.write(chunk)
             return
 
-        q: 'queue.Queue' = queue.Queue(maxsize=buffer_chunks or workers * 2)
-        error: List[BaseException] = []
-        sentinel = object()
+        cap = max(2, chunks_per_segment or self.SEGMENT_BUFFER_CHUNKS)
 
-        def pump() -> None:
-            while True:
-                item = q.get()
-                if item is sentinel:
-                    return
-                try:
-                    stream.write(item)
-                except Exception as exc:      # диск/сокет могли умереть раньше
-                    error.append(exc)
-                    return
+        def fetch(uri: Text, out: 'queue.Queue') -> None:
+            try:
+                for chunk in self._iter_segment(uri):
+                    out.put(chunk)
+            except BaseException as exc:      # ошибку тащим читателю через буфер
+                out.put(exc)
+            finally:
+                out.put(self._SEGMENT_END)
 
-        writer = Thread(target=pump, daemon=True)
-        writer.start()
+        it = iter(urls)
+        slots = deque()
+        pool = ThreadPoolExecutor(max_workers=workers)
+
+        def submit_next() -> bool:
+            try:
+                uri = next(it)
+            except StopIteration:
+                return False
+            buf = queue.Queue(maxsize=cap)
+            pool.submit(fetch, uri, buf)
+            slots.append(buf)
+            return True
+
+        for _ in range(workers):
+            if not submit_next():
+                break
+
+        error: Optional[BaseException] = None
         try:
-            with ThreadPoolExecutor(max_workers=workers) as pool:
-                pending = deque()
-                it = iter(urls)
-                for _ in range(workers):
-                    try:
-                        pending.append(pool.submit(self._get_segment_content,
-                                                   (next(it), bar)))
-                    except StopIteration:
-                        break
-                while pending:
-                    if error:
-                        raise error[0]
-                    content = pending.popleft().result()
-                    q.put(content)
-                    try:
-                        pending.append(pool.submit(self._get_segment_content,
-                                                   (next(it), bar)))
-                    except StopIteration:
-                        pass
-        except Exception as exc:
-            error.append(exc)
+            while slots:
+                buf = slots.popleft()
+                try:
+                    while True:
+                        item = buf.get()
+                        if item is self._SEGMENT_END:
+                            break
+                        if isinstance(item, BaseException):
+                            raise item
+                        stream.write(item)
+                except BaseException as exc:
+                    error = exc
+                    break
+                if bar:
+                    bar()
+                submit_next()
         finally:
-            q.put(sentinel)
-            writer.join()
+            # недочитанные буферы иначе оставят воркеры навечно в put()
+            for buf in slots:
+                while buf.get() is not self._SEGMENT_END:
+                    pass
+            pool.shutdown(wait=True, cancel_futures=True)
         if error:
-            raise error[0]
+            raise error
 
     def _write(self, stream: BinaryIO, workers: int = 0, progress_cb: Optional[Callable] = None, **kwargs):
         urls = self._get_segment_urls()
